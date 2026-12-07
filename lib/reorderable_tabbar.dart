@@ -5,16 +5,15 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
-import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:linked_scroll_controller/linked_scroll_controller.dart';
-import 'package:tab_indicator_styler/tab_indicator_styler.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double _kTabHeight = 32.0;
 const double _kTextAndIconTabHeight = 72.0;
 
 class _TabStyle extends AnimatedWidget {
   const _TabStyle({
-    Key? key,
     required Animation<double> animation,
     required this.selected,
     required this.labelColor,
@@ -22,7 +21,7 @@ class _TabStyle extends AnimatedWidget {
     required this.labelStyle,
     required this.unselectedLabelStyle,
     required this.child,
-  }) : super(key: key, listenable: animation);
+  }) : super(listenable: animation);
 
   final TextStyle? labelStyle;
   final TextStyle? unselectedLabelStyle;
@@ -35,7 +34,7 @@ class _TabStyle extends AnimatedWidget {
   Widget build(BuildContext context) {
     final ThemeData themeData = Theme.of(context);
     final TabBarThemeData tabBarTheme = TabBarTheme.of(context);
-    final TabBarTheme defaults = themeData.useMaterial3 ? _TabsDefaultsM3(context) : _TabsDefaultsM2(context);
+    final TabBarThemeData defaults = themeData.useMaterial3 ? _TabsDefaultsM3(context) : _TabsDefaultsM2(context);
     final Animation<double> animation = listenable as Animation<double>;
 
     // To enable TextStyle.lerp(style1, style2, value), both styles must have
@@ -257,7 +256,7 @@ typedef OnReorder = void Function(int, int);
 
 class ReorderableTabBar extends StatefulWidget implements PreferredSizeWidget {
   const ReorderableTabBar({
-    Key? key,
+    super.key,
     required this.tabs,
     this.controller,
     this.isScrollable = false,
@@ -288,8 +287,7 @@ class ReorderableTabBar extends StatefulWidget implements PreferredSizeWidget {
     this.useDelayedDragStartListener = false,
     this.tabHeaders,
     this.tabHeaderHeight = 30.0,
-  })  : assert(indicator != null || (indicatorWeight > 0.0)),
-        super(key: key);
+  }) : assert(indicator != null || (indicatorWeight > 0.0));
 
   final List<Widget>? tabHeaders;
   final double tabHeaderHeight;
@@ -561,7 +559,7 @@ class _ReorderableTabBarState extends State<ReorderableTabBar> {
   Decoration get _indicator {
     final ThemeData theme = Theme.of(context);
     final TabBarThemeData tabBarTheme = TabBarTheme.of(context);
-    final TabBarTheme defaults = theme.useMaterial3 ? _TabsDefaultsM3(context) : _TabsDefaultsM2(context);
+    final TabBarThemeData defaults = theme.useMaterial3 ? _TabsDefaultsM3(context) : _TabsDefaultsM2(context);
 
     if (widget.indicator != null) {
       return widget.indicator!;
@@ -570,8 +568,7 @@ class _ReorderableTabBarState extends State<ReorderableTabBar> {
       return tabBarTheme.indicator!;
     }
 
-    Color color =
-        widget.indicatorColor ?? (theme.useMaterial3 ? tabBarTheme.indicatorColor ?? defaults.indicatorColor! : Theme.of(context).indicatorColor);
+    Color color = widget.indicatorColor ?? tabBarTheme.indicatorColor ?? defaults.indicatorColor!;
     // ThemeData tries to avoid this by having indicatorColor avoid being the
     // primaryColor. However, it's possible that the tab bar is on a
     // Material that isn't the primaryColor. In that case, if the indicator
@@ -586,23 +583,15 @@ class _ReorderableTabBarState extends State<ReorderableTabBar> {
     // TODO(xu-baolin): Remove automatic adjustment to white color indicator
     // with a better long-term solution.
     // https://github.com/flutter/flutter/pull/68171#pullrequestreview-517753917
-    if (widget.automaticIndicatorColorAdjustment && color.value == Material.maybeOf(context)?.color?.value) {
+    if (widget.automaticIndicatorColorAdjustment && color.toARGB32() == Material.maybeOf(context)?.color?.toARGB32()) {
       color = Colors.white;
     }
 
-    if (widget.defaultIndicator) {
-      return UnderlineTabIndicator(
-        borderSide: BorderSide(
-          width: widget.indicatorWeight,
-          color: color,
-        ),
-      );
-    }
-
-    return MaterialIndicator(
-      height: widget.indicatorWeight,
-      color: color,
-      tabPosition: TabPosition.bottom,
+    return UnderlineTabIndicator(
+      borderSide: BorderSide(width: widget.indicatorWeight, color: color),
+      borderRadius: widget.defaultIndicator
+          ? null
+          : const BorderRadius.vertical(top: Radius.circular(5)),
     );
   }
 
@@ -1020,7 +1009,7 @@ class _ReorderableTabBarState extends State<ReorderableTabBar> {
                 width: double.maxFinite,
                 child: ReorderableListView(
                   buildDefaultDragHandles: widget.buildDefaultDragHandles,
-                  cacheExtent: double.maxFinite,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(double.maxFinite),
                   physics: widget.physics,
                   scrollController: _reorderController,
                   scrollDirection: Axis.horizontal,
@@ -1032,10 +1021,7 @@ class _ReorderableTabBarState extends State<ReorderableTabBar> {
                       child: child,
                     );
                   },
-                  onReorder: (oldIndex, newIndex) async {
-                    if (oldIndex < newIndex) {
-                      newIndex--;
-                    }
+                  onReorderItem: (oldIndex, newIndex) {
                     if (widget.onReorder != null) {
                       isReordered = Reordered(
                         oldIndex: oldIndex,
@@ -1091,12 +1077,14 @@ class _ReorderableTabBarState extends State<ReorderableTabBar> {
 }
 
 // Hand coded defaults based on Material Design 2.
-class _TabsDefaultsM2 extends TabBarTheme {
+class _TabsDefaultsM2 extends TabBarThemeData {
   const _TabsDefaultsM2(this.context) : super(indicatorSize: TabBarIndicatorSize.tab);
 
   final BuildContext context;
 
   @override
+  // Preserve the indicator color of existing Material 2 themes.
+  // ignore: deprecated_member_use
   Color? get indicatorColor => Theme.of(context).indicatorColor;
 
   @override
@@ -1121,7 +1109,7 @@ class _TabsDefaultsM2 extends TabBarTheme {
 
 // Token database version: v0_143
 
-class _TabsDefaultsM3 extends TabBarTheme {
+class _TabsDefaultsM3 extends TabBarThemeData {
   _TabsDefaultsM3(this.context) : super(indicatorSize: TabBarIndicatorSize.label);
 
   final BuildContext context;
@@ -1151,24 +1139,24 @@ class _TabsDefaultsM3 extends TabBarTheme {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       if (states.contains(WidgetState.selected)) {
         if (states.contains(WidgetState.hovered)) {
-          return _colors.primary.withOpacity(0.08);
+          return _colors.primary.withValues(alpha: 0.08);
         }
         if (states.contains(WidgetState.focused)) {
-          return _colors.primary.withOpacity(0.12);
+          return _colors.primary.withValues(alpha: 0.12);
         }
         if (states.contains(WidgetState.pressed)) {
-          return _colors.primary.withOpacity(0.12);
+          return _colors.primary.withValues(alpha: 0.12);
         }
         return null;
       }
       if (states.contains(WidgetState.hovered)) {
-        return _colors.onSurface.withOpacity(0.08);
+        return _colors.onSurface.withValues(alpha: 0.08);
       }
       if (states.contains(WidgetState.focused)) {
-        return _colors.onSurface.withOpacity(0.12);
+        return _colors.onSurface.withValues(alpha: 0.12);
       }
       if (states.contains(WidgetState.pressed)) {
-        return _colors.primary.withOpacity(0.12);
+        return _colors.primary.withValues(alpha: 0.12);
       }
       return null;
     });

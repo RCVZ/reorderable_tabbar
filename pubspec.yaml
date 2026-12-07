@@ -4,13 +4,13 @@ version: 1.0.6
 homepage: https://github.com/OrtakProje-1/reorderable_tabbar.git
 
 environment:
-  sdk: ">=2.16.2 <4.0.0"
-  flutter: ">=1.17.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  tab_indicator_styler: ^2.0.0
+  material_ui: ^1.12.0
   linked_scroll_controller: ^0.2.0
 
 dev_dependencies:
